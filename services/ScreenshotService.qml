@@ -48,9 +48,33 @@ Item {
         service.toastVisible = false;
     }
 
+    function ocrScreenshot(path) {
+        var p = path || service.toastPath;
+        if (!p) return;
+        var clean = p.replace(/^file:\/\//, "");
+        SwayService.exec("~/.local/bin/captura.sh ocr-file \"" + clean + "\"");
+        service.toastVisible = false;
+    }
+
+    function qrScreenshot(path) {
+        var p = path || service.toastPath;
+        if (!p) return;
+        var clean = p.replace(/^file:\/\//, "");
+        SwayService.exec("~/.local/bin/captura.sh qr-file \"" + clean + "\"");
+        service.toastVisible = false;
+    }
+
+    function pauseTimer() {
+        screenshotTimer.stop();
+    }
+
+    function resumeTimer() {
+        screenshotTimer.restart();
+    }
+
     Timer {
         id: screenshotTimer
-        interval: 3000
+        interval: 3500
         repeat: false
         onTriggered: service.toastVisible = false
     }

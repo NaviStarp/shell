@@ -18,29 +18,47 @@ Rectangle {
         return SwayService.activeWorkspaceName;
     }
 
-    anchors.top: parent ? parent.top : undefined
-    anchors.topMargin: 8
-    anchors.left: parent ? parent.left : undefined
-    anchors.leftMargin: 12
+    property real targetX: 12
+    property real targetY: 8
+
+    x: targetX
+    y: targetY
+
+    Behavior on x {
+        NumberAnimation {
+            duration: 260
+            easing.type: Easing.OutCubic
+        }
+    }
+    Behavior on y {
+        NumberAnimation {
+            duration: 240
+            easing.type: Easing.OutCubic
+        }
+    }
+
     height: 32
     width: leftRow.implicitWidth + 14
     radius: height / 2
-    color: Colors.surface
-    border.color: (barWindow && barWindow.activeModule === "launcher") ? Colors.borderEmeraldGlow : Colors.border
-    border.width: 1
+    color: BarStyleService.isBarUnified ? "transparent" : Colors.surface
+    border.color: BarStyleService.isBarUnified
+        ? "transparent"
+        : ((barWindow && barWindow.activeModule === "launcher") ? Colors.borderEmeraldGlow : Colors.border)
+    border.width: BarStyleService.isBarUnified ? 0 : 1
     clip: true
     z: 2
 
-    Behavior on border.color { ColorAnimation { duration: 140 } }
+    Behavior on color { ColorAnimation { duration: 180 } }
+    Behavior on border.color { ColorAnimation { duration: 180 } }
 
     RowLayout {
         id: leftRow
         anchors.centerIn: parent
         spacing: 4
 
-        // Launcher Button
+        // Launcher Button (NixOS Logo)
         BarIconButton {
-            icon: "󱓞"
+            icon: ""
             width: 26
             height: 24
             radius: height / 2

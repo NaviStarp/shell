@@ -25,7 +25,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.exclusiveZone: 0
 
-    implicitWidth: 300
+    implicitWidth: 320
     implicitHeight: 200
     color: "transparent"
 
@@ -67,25 +67,24 @@ PanelWindow {
             dotOpacity: 0.02
         }
 
-        // Clic en CUALQUIER sitio de la tarjeta para editar directamente con Satty
+        // Clic en la tarjeta: Clic izquierdo -> Editar en Satty | Rueda del ratón (clic o scroll) -> Cerrar toast
         MouseArea {
             id: cardMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-            onEntered: {
-                if (typeof screenshotTimer !== "undefined") screenshotTimer.stop();
-            }
-            onExited: {
-                if (typeof screenshotTimer !== "undefined") screenshotTimer.restart();
-            }
+            onEntered: ScreenshotService.pauseTimer()
+            onExited: ScreenshotService.resumeTimer()
             onClicked: (mouse) => {
-              if (mouse.button === Qt.LeftButton) {
-                ScreenshotService.editScreenshot(ScreenshotService.toastPath);
-              } else if (mouse.button === Qt.MiddleButton) {
+                if (mouse.button === Qt.LeftButton) {
+                    ScreenshotService.editScreenshot(ScreenshotService.toastPath);
+                } else if (mouse.button === Qt.MiddleButton) {
+                    ScreenshotService.hideToast();
+                }
+            }
+            onWheel: (wheel) => {
                 ScreenshotService.hideToast();
-              }
             }
         }
 
@@ -94,73 +93,13 @@ PanelWindow {
             anchors.margins: 0
             spacing: 7
 
-            // Cabecera compacta
-            // RowLayout {
-            //     Layout.fillWidth: true
-            //     spacing: 6
-            //
-            //     // Micro LED esmeralda
-            //     Rectangle {
-            //         width: 5
-            //         height: 5
-            //         radius: 2.5
-            //         color: Colors.primary
-            //         Layout.alignment: Qt.AlignVCenter
-            //     }
-            //
-            //     Text {
-            //         text: "CAPTURA COPIADA"
-            //         color: Colors.text
-            //         font.family: Colors.fontMono
-            //         font.pixelSize: 10
-            //         font.bold: true
-            //         font.letterSpacing: 0.8
-            //         Layout.alignment: Qt.AlignVCenter
-            //     }
-            //
-            //     Item { Layout.fillWidth: true }
-            //
-            //     Text {
-            //         text: "󰏫 CLIC PARA EDITAR"
-            //         color: cardMouse.containsMouse ? Colors.primary : Colors.textDim
-            //         font.family: Colors.fontMono
-            //         font.pixelSize: 9
-            //         Layout.alignment: Qt.AlignVCenter
-            //     }
-            //
-            //     // Botón Cerrar (sin editar)
-            //     Rectangle {
-            //         width: 18
-            //         height: 18
-            //         radius: Colors.radiusSm
-            //         color: closeMouse.containsMouse ? Colors.dangerSurface : "transparent"
-            //         border.color: closeMouse.containsMouse ? Colors.danger : "transparent"
-            //         border.width: 1
-            //         Layout.alignment: Qt.AlignVCenter
-            //         z: 5
-            //
-            //         Text {
-            //             anchors.centerIn: parent
-            //             text: "󰅖"
-            //             color: closeMouse.containsMouse ? Colors.danger : Colors.textMuted
-            //             font.family: Colors.fontMono
-            //             font.pixelSize: 10
-            //         }
-            //
-            //         MouseArea {
-            //             id: closeMouse
-            //             anchors.fill: parent
-            //             hoverEnabled: true
-            //             cursorShape: Qt.PointingHandCursor
-            //             onClicked: root.screenshotToastVisible = false
-            //         }
-            //     }
-            // }
-
             // Vista previa de la captura (ocupa el centro)
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.topMargin: 8
                 radius: Colors.radiusSm
                 color: "#010302"
                 border.color: cardMouse.containsMouse ? Colors.borderEmerald : Colors.border
@@ -177,6 +116,98 @@ PanelWindow {
                     smooth: true
                     mipmap: true
                     cache: false
+                }
+            }
+
+            // Barra de acciones rápidas (OCR, QR)
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 8
+                spacing: 8
+                z: 5
+
+                // Botón OCR
+                Rectangle {
+                    height: 26
+                    Layout.fillWidth: true
+                    radius: Colors.radiusSm
+                    color: ocrMouse.containsMouse ? Colors.hover : Colors.surfacePill
+                    border.color: ocrMouse.containsMouse ? Colors.secondary : Colors.border
+                    border.width: 1
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text {
+                            text: "󰐳"
+                            color: Colors.secondary
+                            font.family: Colors.fontMono
+                            font.pixelSize: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Text {
+                            text: "OCR"
+                            color: Colors.text
+                            font.family: Colors.fontSans
+                            font.pixelSize: 10
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: ocrMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ScreenshotService.ocrScreenshot(ScreenshotService.toastPath)
+                    }
+                }
+
+                // Botón QR
+                Rectangle {
+                    height: 26
+                    Layout.fillWidth: true
+                    radius: Colors.radiusSm
+                    color: qrMouse.containsMouse ? Colors.hover : Colors.surfacePill
+                    border.color: qrMouse.containsMouse ? Colors.info : Colors.border
+                    border.width: 1
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text {
+                            text: "󰐲"
+                            color: Colors.info
+                            font.family: Colors.fontMono
+                            font.pixelSize: 11
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Text {
+                            text: "QR"
+                            color: Colors.text
+                            font.family: Colors.fontSans
+                            font.pixelSize: 10
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: qrMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ScreenshotService.qrScreenshot(ScreenshotService.toastPath)
+                    }
                 }
             }
         }

@@ -457,7 +457,12 @@ Item {
                                 id: notifImg
                                 anchors.fill: parent
                                 anchors.margins: 4
-                                source: (itemCard.modelData && itemCard.modelData.image) ? ("file://" + itemCard.modelData.image.replace(/^file:\/\//, "")) : ""
+                                source: {
+                                    if (!itemCard.modelData || !itemCard.modelData.image) return "";
+                                    var img = itemCard.modelData.image;
+                                    if (img.startsWith("image://") || img.startsWith("file://")) return img;
+                                    return "file://" + img;
+                                }
                                 fillMode: Image.PreserveAspectFit
                                 smooth: true
                                 asynchronous: true
@@ -513,10 +518,11 @@ Item {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            if (actionBtn.modelData && typeof actionBtn.modelData.invoke === "function") {
-                                                actionBtn.modelData.invoke();
+                                            if (itemCard.modelData && actionBtn.modelData) {
+                                                NotificationService.invokeAction(itemCard.modelData.id, actionBtn.modelData.identifier);
+                                            } else {
+                                                NotificationService.dismissNotification(itemCard.index);
                                             }
-                                            NotificationService.dismissNotification(itemCard.index);
                                         }
                                     }
                                 }

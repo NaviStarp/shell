@@ -65,6 +65,14 @@ Item {
         }
     }
 
+    // Conexión reactiva a la base de aplicaciones del sistema
+    Connections {
+        target: DesktopEntries.applications
+        function onValuesChanged() {
+            launcherRoot.refreshApps(true);
+        }
+    }
+
     // Función segura para resolver iconos de aplicación
     function resolveIconSource(ico) {
         if (!ico) return "";
@@ -74,19 +82,28 @@ Item {
             return s.startsWith("file://") ? s : ("file://" + s);
         }
         try {
-            var p = Quickshell.iconPath(s, true);
-            if (p) return p;
+            var p = Quickshell.iconPath(s);
+            if (p && p.trim() !== "") return p;
         } catch(e) {}
-        return "";
+        return "image://icon/" + s;
     }
 
     // ==========================================
     // 1. CARGA Y FILTRADO DE APLICACIONES
     // ==========================================
-    function refreshApps() {
+    function refreshApps(force) {
+        var rawApps = (DesktopEntries && DesktopEntries.applications) ? DesktopEntries.applications.values : [];
+        if (!rawApps || rawApps.length === 0) {
+            return;
+        }
+
+        if (launcherRoot.allApps.length > 0 && !force) {
+            filterContent();
+            return;
+        }
+
         var list = [];
         try {
-            var rawApps = DesktopEntries.applications.values;
             for (var i = 0; i < rawApps.length; i++) {
                 var app = rawApps[i];
                 if (!app || app.noDisplay) continue;
@@ -217,12 +234,12 @@ Item {
         // Si el usuario escribe prefijo de emoji ":algo" o "emoji:algo"
         if (q.startsWith(":") || q.startsWith("emoji:")) {
             var eq = q.replace(/^emoji:/, "").replace(/^:/, "").replace(/:$/, "").trim();
-            var emMatches = searchEmojis(eq, "all", 6);
+            var emMatches = searchEmojis(eq, "all", 8);
             for (var em = 0; em < emMatches.length; em++) {
                 var emItem = emMatches[em];
                 res.push({
                     "id": "emoji-" + emItem.code,
-                    "name": emItem.char + "  " + emItem.name,
+                    "name": emItem.name,
                     "genericName": emItem.code,
                     "comment": "Copiar emoji '" + emItem.char + "' al portapapeles",
                     "icon": "",
@@ -283,6 +300,24 @@ Item {
 
             for (var s = 0; s < scoredList.length; s++) {
                 res.push(scoredList[s].item);
+            }
+
+            // Sugerencias rápidas de emojis que coincidan con la búsqueda
+            if (q.length >= 2 && !launcherRoot.liveMathResult && !q.startsWith(":")) {
+                var quickEmojis = searchEmojis(q, "all", 3);
+                for (var qe = 0; qe < quickEmojis.length; qe++) {
+                    var qeItem = quickEmojis[qe];
+                    res.push({
+                        "id": "emoji-" + qeItem.code,
+                        "name": qeItem.name,
+                        "genericName": qeItem.code,
+                        "comment": "Copiar emoji '" + qeItem.char + "' al portapapeles",
+                        "icon": "",
+                        "isEmoji": true,
+                        "emojiChar": qeItem.char,
+                        "emojiName": qeItem.name
+                    });
+                }
             }
 
             // Opción de comando directo de terminal
@@ -443,19 +478,29 @@ Item {
             spacing: 8
 
             Rectangle {
-                width: 3
-                height: 14
-                radius: 1.5
-                color: Colors.primary
+                width: 22
+                height: 22
+                radius: 11
+                color: Qt.rgba(16/255, 185/255, 129/255, 0.15)
+                border.color: Colors.borderEmerald
+                border.width: 1
+
+                Text {
+                    anchors.centerIn: parent
+                    text: ""
+                    color: Colors.primary
+                    font.family: Colors.fontMono
+                    font.pixelSize: 12
+                }
             }
 
             Text {
                 text: "LANZADOR"
                 color: Colors.text
                 font.family: Colors.fontSans
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
-                font.letterSpacing: 0.8
+                font.letterSpacing: 0.5
             }
 
             Item { Layout.fillWidth: true }
@@ -574,6 +619,38 @@ Item {
                     font.pixelSize: 8
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.5
+                }
+            }
+
+            // Botón de cerrar alineado a la derecha
+            Rectangle {
+                width: 24
+                height: 24
+                radius: 12
+                color: closeMouse.containsMouse ? Colors.surfaceElevated : "transparent"
+                border.color: closeMouse.containsMouse ? Colors.borderHover : "transparent"
+                border.width: 1
+
+                scale: closeMouse.pressed ? 0.90 : (closeMouse.containsMouse ? 1.08 : 1.0)
+                Behavior on scale { NumberAnimation { duration: 80; easing.type: Easing.OutQuad } }
+                Behavior on color { ColorAnimation { duration: 120 } }
+                Behavior on border.color { ColorAnimation { duration: 120 } }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰅖"
+                    color: closeMouse.containsMouse ? Colors.danger : Colors.textMuted
+                    font.family: Colors.fontMono
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+
+                MouseArea {
+                    id: closeMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: launcherRoot.closeRequested()
                 }
             }
         }
@@ -839,7 +916,8 @@ Item {
                         anchors.centerIn: parent
                         visible: itemRoot.isEm
                         text: (itemRoot.modelData && itemRoot.modelData.emojiChar) ? itemRoot.modelData.emojiChar : ""
-                        font.pixelSize: 20
+                        font.family: Colors.fontEmoji
+                        font.pixelSize: 22
                     }
 
                     // Si es aplicación normal
@@ -1214,24 +1292,38 @@ Item {
                     component CatChip: Rectangle {
                         id: catChip
                         property string catId: "all"
+                        property string emoji: ""
                         property string label: ""
                         property bool isSelected: launcherRoot.selectedCategory === catId
 
                         height: 24
-                        width: catText.implicitWidth + 14
+                        width: chipRow.implicitWidth + 16
                         radius: 12
                         color: isSelected ? Colors.primaryGlow : (catMouse.containsMouse ? Colors.hover : Colors.surfacePill)
                         border.color: isSelected ? Colors.primary : Colors.border
                         border.width: 1
 
-                        Text {
-                            id: catText
+                        Row {
+                            id: chipRow
                             anchors.centerIn: parent
-                            text: catChip.label
-                            color: catChip.isSelected ? Colors.primary : (catMouse.containsMouse ? Colors.text : Colors.textMuted)
-                            font.family: Colors.fontSans
-                            font.pixelSize: 9
-                            font.bold: catChip.isSelected
+                            spacing: 4
+
+                            Text {
+                                visible: catChip.emoji !== ""
+                                text: catChip.emoji
+                                font.family: Colors.fontEmoji
+                                font.pixelSize: 11
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+
+                            Text {
+                                text: catChip.label
+                                color: catChip.isSelected ? Colors.primary : (catMouse.containsMouse ? Colors.text : Colors.textMuted)
+                                font.family: Colors.fontSans
+                                font.pixelSize: 10
+                                font.bold: catChip.isSelected
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
                         }
 
                         MouseArea {
@@ -1247,13 +1339,13 @@ Item {
                     }
 
                     CatChip { catId: "all"; label: "Todos" }
-                    CatChip { catId: "smileys"; label: "😀 Caras" }
-                    CatChip { catId: "people"; label: "👍 Gestos" }
-                    CatChip { catId: "animals"; label: "🐶 Animales" }
-                    CatChip { catId: "food"; label: "🍔 Comida" }
-                    CatChip { catId: "travel"; label: "🚀 Viajes" }
-                    CatChip { catId: "objects"; label: "💡 Objetos" }
-                    CatChip { catId: "symbols"; label: "❤️ Símbolos" }
+                    CatChip { catId: "smileys"; emoji: "😀"; label: "Caras" }
+                    CatChip { catId: "people"; emoji: "👍"; label: "Gestos" }
+                    CatChip { catId: "animals"; emoji: "🐶"; label: "Animales" }
+                    CatChip { catId: "food"; emoji: "🍔"; label: "Comida" }
+                    CatChip { catId: "travel"; emoji: "🚀"; label: "Viajes" }
+                    CatChip { catId: "objects"; emoji: "💡"; label: "Objetos" }
+                    CatChip { catId: "symbols"; emoji: "❤️"; label: "Símbolos" }
                 }
             }
 
@@ -1268,7 +1360,7 @@ Item {
 
                 model: launcherRoot.filteredEmojis
 
-                delegate: Rectangle {
+                delegate: Item {
                     id: emojiCell
                     required property var modelData
                     required property int index
@@ -1276,21 +1368,27 @@ Item {
                     readonly property bool isSelected: launcherRoot.selectedEmojiIndex === index
                     readonly property bool isHovered: cellMouse.containsMouse
 
-                    width: emojiGrid.cellWidth - 4
-                    height: emojiGrid.cellHeight - 4
-                    anchors.centerIn: parent
-                    radius: Colors.radiusSm
-                    color: isSelected ? Colors.surfaceElevated : (isHovered ? Colors.hover : Colors.surfacePill)
-                    border.color: isSelected ? Colors.primary : (isHovered ? Colors.borderHover : Colors.border)
-                    border.width: 1
+                    width: emojiGrid.cellWidth
+                    height: emojiGrid.cellHeight
 
-                    scale: cellMouse.pressed ? 0.90 : (isHovered ? 1.15 : 1.0)
-                    Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutBack; easing.overshoot: 1.15 } }
-
-                    Text {
+                    Rectangle {
                         anchors.centerIn: parent
-                        text: emojiCell.modelData ? emojiCell.modelData.char : ""
-                        font.pixelSize: 22
+                        width: parent.width - 4
+                        height: parent.height - 4
+                        radius: Colors.radiusSm
+                        color: emojiCell.isSelected ? Colors.surfaceElevated : (emojiCell.isHovered ? Colors.hover : Colors.surfacePill)
+                        border.color: emojiCell.isSelected ? Colors.primary : (emojiCell.isHovered ? Colors.borderHover : Colors.border)
+                        border.width: 1
+
+                        scale: cellMouse.pressed ? 0.90 : (emojiCell.isHovered ? 1.15 : 1.0)
+                        Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutBack; easing.overshoot: 1.15 } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: emojiCell.modelData ? emojiCell.modelData.char : ""
+                            font.family: Colors.fontEmoji
+                            font.pixelSize: 24
+                        }
                     }
 
                     MouseArea {
@@ -1327,7 +1425,9 @@ Item {
 
                     Text {
                         text: parent.currentEmoji ? parent.currentEmoji.char : "󰞅"
-                        font.pixelSize: 14
+                        font.family: parent.currentEmoji ? Colors.fontEmoji : Colors.fontMono
+                        font.pixelSize: 18
+                        Layout.alignment: Qt.AlignVCenter
                     }
 
                     Text {
@@ -1399,14 +1499,29 @@ Item {
     }
 
     Component.onCompleted: {
-        refreshApps();
+        refreshApps(true);
+        filterEmojis("");
+    }
+
+    Timer {
+        id: focusTimer
+        interval: 35
+        repeat: false
+        onTriggered: searchInput.forceActiveFocus()
     }
 
     onVisibleChanged: {
         if (visible) {
-            refreshApps();
+            if (launcherRoot.allApps.length === 0) {
+                refreshApps(true);
+            } else {
+                filterContent();
+            }
+            if (launcherRoot.filteredEmojis.length === 0) {
+                filterEmojis("");
+            }
             searchInput.text = "";
-            searchInput.forceActiveFocus();
+            focusTimer.restart();
         }
     }
 }

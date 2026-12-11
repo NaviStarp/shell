@@ -1,3 +1,4 @@
+//@ pragma UseQApplication
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -54,6 +55,52 @@ ShellRoot {
             }
             return "Closed";
         }
+
+        function setStyle(style: string): string {
+            BarStyleService.setStyle(style);
+            return BarStyleService.currentStyle;
+        }
+
+        function cycleStyle(): string {
+            return BarStyleService.cycleStyle();
+        }
+
+        function getStyle(): string {
+            return BarStyleService.currentStyle;
+        }
+
+        function setAnim(style: string): string {
+            AnimationService.setStyle(style);
+            return AnimationService.currentStyle;
+        }
+
+        function cycleAnim(): string {
+            return AnimationService.cycleStyle();
+        }
+
+        function getAnim(): string {
+            return AnimationService.currentStyle;
+        }
+    }
+
+    // ==========================================
+    // IPC HANDLER: Animation Preset Control
+    // ==========================================
+    IpcHandler {
+        target: "anim"
+
+        function set(style: string): string {
+            AnimationService.setStyle(style);
+            return AnimationService.currentStyle;
+        }
+
+        function cycle(): string {
+            return AnimationService.cycleStyle();
+        }
+
+        function get(): string {
+            return AnimationService.currentStyle;
+        }
     }
 
     // ==========================================
@@ -70,6 +117,27 @@ ShellRoot {
         function hide(): string {
             ScreenshotService.hideToast();
             return "OK";
+        }
+    }
+
+    // ==========================================
+    // IPC HANDLER: Screen Recorder Control
+    // ==========================================
+    IpcHandler {
+        target: "recorder"
+
+        function start(mode: string): string {
+            RecordingService.onExternalStart(mode);
+            return "OK";
+        }
+
+        function stop(path: string): string {
+            RecordingService.onExternalStop(path);
+            return "OK";
+        }
+
+        function status(): string {
+            return RecordingService.isRecording ? "recording" : "idle";
         }
     }
 

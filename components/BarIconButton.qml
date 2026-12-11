@@ -10,6 +10,7 @@ Rectangle {
     property bool isActive: false
     property bool danger: false
     signal clicked()
+    signal rightClicked()
 
     width: 26
     height: 22
@@ -72,7 +73,14 @@ Rectangle {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: btnRoot.clicked()
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton) {
+                btnRoot.rightClicked();
+            } else {
+                btnRoot.clicked();
+            }
+        }
     }
 }

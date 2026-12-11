@@ -46,6 +46,10 @@ Para que todas las funciones de la shell funcionen de forma óptima, se requiere
 | `satty` | `satty` | Editor y anotador visual de capturas de pantalla. |
 | `grim` | `grim` | Captura de imagen en Wayland. |
 | `slurp` | `slurp` | Selección interactiva de regiones de pantalla. |
+| `tesseract` | `tesseract` | Motor de reconocimiento óptico de caracteres (OCR). |
+| `zbar` | `zbarimg` | Lector y decodificador rápido de códigos QR y de barras. |
+| `wl-screenrec` | `wl-screenrec` | Grabador de pantalla acelerado por hardware para Wayland. |
+| `ffmpeg` | `ffmpeg` | Conversión y renderizado de clips a formato GIF de alta calidad. |
 | `awww` / `swww` | `awww` | Demonio de fondos de pantalla con transiciones suaves. |
 | `libcanberra` | `canberra-gtk-play` | Efectos sonoros de notificaciones y disparador de cámara. |
 | `thunar` (opcional) | `thunar` | Explorador de archivos para el botón de abrir carpeta de capturas. |
@@ -73,6 +77,10 @@ environment.systemPackages = with pkgs; [
   satty
   grim
   slurp
+  tesseract
+  zbar
+  wl-screenrec
+  ffmpeg
   awww        # o swww
   libcanberra-gtk3
   xfce.thunar
@@ -94,6 +102,12 @@ sudo pacman -S --needed \
   satty \
   grim \
   slurp \
+  tesseract \
+  tesseract-data-spa \
+  tesseract-data-eng \
+  zbar \
+  wl-screenrec \
+  ffmpeg \
   libcanberra \
   thunar \
   inter-font \
@@ -203,11 +217,21 @@ bindsym $mod+Shift+v exec quickshell ipc call bar toggle wallpaper
 # Bloqueo de pantalla Quickshell
 bindsym $mod+l exec ~/.config/quickshell/lockscreen/lock.sh
 
-# Capturas de pantalla
+# Selector de estilo de barra (3 Píldoras / Píldora Única / Barra Completa / Barra Flotante)
+bindsym $mod+Shift+b exec bash -c "quickshell ipc call bar cycleStyle"
+
+# Capturas de pantalla, QR y OCR
 bindsym $mod+Shift+s exec ~/.local/bin/captura.sh area
 bindsym Print exec ~/.local/bin/captura.sh area
 bindsym $mod+Shift+a exec ~/.local/bin/captura.sh satty
+bindsym $mod+Shift+q exec ~/.local/bin/captura.sh qr
+bindsym $mod+Shift+t exec ~/.local/bin/captura.sh ocr
 bindsym F12 exec ~/.local/bin/captura.sh full
+
+# Grabación de pantalla y GIFs (con píldora interactiva en Quickshell)
+bindsym $mod+Shift+x exec ~/.local/bin/grabador.sh archivo
+bindsym $mod+Shift+g exec ~/.local/bin/grabador.sh gif
+bindsym $mod+Shift+z exec ~/.local/bin/grabador.sh clip
 
 # Regla de flotación para el editor Satty
 for_window [app_id="satty"] floating enable
@@ -225,7 +249,9 @@ La shell está estructurada en módulos independientes y servicios singleton par
 │   ├── qmldir                         # Registro de Singletons
 │   ├── SwayService.qml                # Workspaces de Sway y eventos 0ms
 │   ├── NotificationService.qml        # Servidor D-Bus, cola de notificaciones y DND
-│   └── ScreenshotService.qml          # Toasts y acciones de captura de pantalla
+│   ├── ScreenshotService.qml          # Toasts y acciones de captura de pantalla
+│   ├── RecordingService.qml           # Grabador de pantalla integrado con Dynamic Island
+│   └── BarStyleService.qml            # Selector y persistencia del estilo de la barra
 │
 ├── modules/
 │   ├── bar/                           # Componentes de la barra superior
@@ -269,6 +295,32 @@ quickshell ipc call bar toggle power
 # Cerrar cualquier módulo abierto
 quickshell ipc call bar close
 
+# Cambiar estilo de la barra
+quickshell ipc call bar cycleStyle
+quickshell ipc call bar setStyle "full_bar"    # "three_pills" | "single_pill" | "full_bar" | "floating_bar"
+quickshell ipc call bar getStyle
+
+# Cambiar estilo de animación de los módulos
+quickshell ipc call anim cycle
+quickshell ipc call anim set "fluid"          # "fluid" | "curtain" | "snappy" | "bounce"
+quickshell ipc call anim get
+
 # Disparar un toast de captura manualmente
 quickshell ipc call screenshot display "/ruta/a/imagen.png"
 ```
+
+---
+
+## 📊 Información Extendida en Barras Grandes (`full_bar` y `floating_bar`)
+
+En los estilos de barra ancha (**Barra Completa** y **Barra Flotante**), la interfaz aprovecha el espacio horizontal para desplegar telemetría e integración del sistema en una única cápsula esculpida:
+
+1. **Clúster Unificado de Telemetría (`StatusCluster`):**
+   - **Hardware (CPU & RAM):** Telemetría continua de CPU (`󰍛 12%`) y consumo de memoria (`󰘚 6.5G`) con alerta visual si se superan los umbrales de seguridad.
+   - **IP y Red:** Identifica la conexión Ethernet (`󰈀`) o Wi-Fi (`󰖩`) e IP local. Al hacer clic, **copia automáticamente la IP** con confirmación `󰄬 Copiada!`.
+   - **Control de Volumen:** Indicador de volumen (`󰕾 100%`) o silencio (`󰖁 MUDO`). Al hacer clic conmuta el mute y con la **rueda del ratón** ajusta el volumen al vuelo.
+2. **Bandeja del Sistema (`SystemTrayWidget`):**
+   - Integración nativa StatusNotifierItem (`Quickshell.Services.SystemTray`) y menús contextuales Wayland (`QsMenuAnchor`).
+   - Muestra iconos de aplicaciones en segundo plano (Vesktop, Steam, Telegram, etc.).
+   - **Clic izquierdo:** Activa la aplicación.
+   - **Clic derecho:** Despliega el menú nativo DBusMenu anclado al icono.

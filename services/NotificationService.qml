@@ -11,9 +11,15 @@ Item {
     // ==========================================
     // NOTIFICATION STATE & SIGNALS
     // ==========================================
+    // NOTA CLAVE: notificationList contiene ÚNICAMENTE objetos JavaScript con tipos primitivos
+    // (strings, números, arrays de strings). NUNCA contiene punteros a QObjects C++ (notif, actions),
+    // previniendo de raíz fallos de segmentación (SIGSEGV) cuando Quickshell libera memoria.
     property var notificationList: []
     property var incomingNotification: null
     property bool dndEnabled: false
+
+    // Registro interno de notificaciones vivas para invocar acciones o descartar en D-Bus
+    property var _activeNotifs: ({})
 
     signal notificationActivated(var notificationItem)
 
@@ -21,62 +27,86 @@ Item {
         service.dndEnabled = !service.dndEnabled;
     }
 
-    function dismissNotification(index) {
-        if (index >= 0 && index < service.notificationList.length) {
-            var item = service.notificationList[index];
-            if (item && item.ref && typeof item.ref.dismiss === "function") {
-                try { item.ref.dismiss(); } catch(e) {}
-            }
-            var copy = service.notificationList.slice();
-            copy.splice(index, 1);
-            service.notificationList = copy;
-        }
-    }
-
     function dismissNotificationById(notifId) {
         if (service.incomingNotification && service.incomingNotification.id === notifId) {
             service.incomingNotification = null;
         }
-        for (var i = 0; i < service.notificationList.length; i++) {
-            if (service.notificationList[i].id === notifId) {
-                var item = service.notificationList[i];
-                if (item && item.ref && typeof item.ref.dismiss === "function") {
-                    try { item.ref.dismiss(); } catch(e) {}
+
+        // Si la notificación C++ sigue viva en el servidor D-Bus, llamamos a dismiss()
+        var liveNotif = service._activeNotifs[notifId];
+        if (liveNotif) {
+            try {
+                if (typeof liveNotif.dismiss === "function") {
+                    liveNotif.dismiss();
                 }
-                var copy = service.notificationList.slice();
-                copy.splice(i, 1);
-                service.notificationList = copy;
-                break;
+            } catch(e) {}
+            var copyMap = Object.assign({}, service._activeNotifs);
+            delete copyMap[notifId];
+            service._activeNotifs = copyMap;
+        }
+
+        // Eliminar del historial de la lista
+        var copy = [];
+        for (var i = 0; i < service.notificationList.length; i++) {
+            if (service.notificationList[i].id !== notifId) {
+                copy.push(service.notificationList[i]);
             }
         }
+        service.notificationList = copy;
+    }
+
+    function dismissNotification(index) {
+        if (index >= 0 && index < service.notificationList.length) {
+            var item = service.notificationList[index];
+            if (item && item.id !== undefined) {
+                service.dismissNotificationById(item.id);
+            }
+        }
+    }
+
+    function invokeAction(notifId, actionIdentifier) {
+        var liveNotif = service._activeNotifs[notifId];
+        if (liveNotif && liveNotif.actions) {
+            try {
+                for (var a = 0; a < liveNotif.actions.length; a++) {
+                    var act = liveNotif.actions[a];
+                    if (act && act.identifier === actionIdentifier) {
+                        if (typeof act.invoke === "function") {
+                            act.invoke();
+                        }
+                        break;
+                    }
+                }
+            } catch(e) {
+                console.log("Error al invocar acción de notificación:", e);
+            }
+        }
+        service.dismissNotificationById(notifId);
     }
 
     function activateNotification(notifItem) {
         if (!notifItem) return;
 
+        var notifId = notifItem.id;
         var actionInvoked = false;
 
-        // 1. Invoke default notification action if available
+        // 1. Invocar acción por defecto si existe
         if (notifItem.actions && notifItem.actions.length > 0) {
             for (var a = 0; a < notifItem.actions.length; a++) {
                 var act = notifItem.actions[a];
                 if (act && (act.identifier === "default" || act.identifier === "open" || act.identifier === "activate")) {
-                    try {
-                        act.invoke();
-                        actionInvoked = true;
-                        break;
-                    } catch(e) {}
+                    service.invokeAction(notifId, act.identifier);
+                    actionInvoked = true;
+                    break;
                 }
             }
-            if (!actionInvoked && notifItem.actions.length > 0 && typeof notifItem.actions[0].invoke === "function") {
-                try {
-                    notifItem.actions[0].invoke();
-                    actionInvoked = true;
-                } catch(e) {}
+            if (!actionInvoked && notifItem.actions.length > 0) {
+                service.invokeAction(notifId, notifItem.actions[0].identifier);
+                actionInvoked = true;
             }
         }
 
-        // 2. Bring corresponding app window to front in Sway
+        // 2. Enfocar la ventana de la aplicación correspondiente en Sway
         var app = (notifItem.appName || notifItem.appIcon || "").toLowerCase().trim();
         var summary = (notifItem.summary || "").toLowerCase();
 
@@ -95,20 +125,21 @@ Item {
             SwayService.exec("swaymsg '[app_id=\"(?i).*" + cleanApp + ".*\"] focus' 2>/dev/null || swaymsg '[class=\"(?i).*" + cleanApp + ".*\"] focus' 2>/dev/null || swaymsg '[title=\"(?i).*" + cleanApp + ".*\"] focus' 2>/dev/null");
         }
 
-        // 3. Dismiss notification
-        service.dismissNotificationById(notifItem.id);
+        // 3. Descartar la notificación
+        service.dismissNotificationById(notifId);
 
-        // 4. Notify listeners to close notification center if open
+        // 4. Notificar a observadores para cerrar el panel si corresponde
         service.notificationActivated(notifItem);
     }
 
     function clearAllNotifications() {
-        for (var i = 0; i < service.notificationList.length; i++) {
-            var item = service.notificationList[i];
-            if (item && item.ref && typeof item.ref.dismiss === "function") {
-                try { item.ref.dismiss(); } catch(e) {}
+        for (var id in service._activeNotifs) {
+            var live = service._activeNotifs[id];
+            if (live && typeof live.dismiss === "function") {
+                try { live.dismiss(); } catch(e) {}
             }
         }
+        service._activeNotifs = {};
         service.notificationList = [];
         service.incomingNotification = null;
     }
@@ -122,11 +153,11 @@ Item {
 
     Process {
         id: notifSound
-        command: ["canberra-gtk-play", "-i", "message", "-d", "quickshell-notification"]
+        command: ["canberra-gtk-play", "-i", "message", "-V", "-20", "-d", "quickshell-notification"]
     }
 
     // ==========================================
-    // D-BUS NOTIFICATION SERVER
+    // SERVIDOR D-BUS DE NOTIFICACIONES
     // ==========================================
     NotificationServer {
         id: notifServer
@@ -138,20 +169,35 @@ Item {
         keepOnReload: true
 
         onNotification: notif => {
+            if (!notif) return;
+
             notif.tracked = true;
 
             var notifId = notif.id;
-            var appName = notif.appName || "Sistema";
-            var summary = notif.summary || "";
-            var body = notif.body || "";
-            var rawImage = notif.image || "";
-            var rawIcon = notif.appIcon || notif.desktopEntry || "";
-            var actions = notif.actions || [];
-            var timeout = notif.expireTimeout > 0 ? notif.expireTimeout : 3000;
+            var appName = notif.appName ? String(notif.appName) : "Sistema";
+            var summary = notif.summary ? String(notif.summary) : "";
+            var body = notif.body ? String(notif.body) : "";
+            var rawImage = notif.image ? String(notif.image) : "";
+            var rawIcon = (notif.appIcon || notif.desktopEntry) ? String(notif.appIcon || notif.desktopEntry) : "";
+            var timeout = notif.expireTimeout > 0 ? notif.expireTimeout : 4000;
+
+            // Extraer acciones en objetos JavaScript puros y desacoplados del ciclo de vida C++
+            var safeActions = [];
+            if (notif.actions && notif.actions.length > 0) {
+                for (var a = 0; a < notif.actions.length; a++) {
+                    var act = notif.actions[a];
+                    if (act) {
+                        safeActions.push({
+                            "identifier": act.identifier ? String(act.identifier) : "",
+                            "text": act.text ? String(act.text) : "Ejecutar"
+                        });
+                    }
+                }
+            }
 
             var attachedImage = "";
 
-            // Process icon vs image (handles Discord/Electron issues)
+            // Procesar icono vs imagen (soluciona iconos de aplicaciones Electron/Discord)
             if (rawImage.startsWith("image://icon/")) {
                 var stripped = rawImage.replace("image://icon/", "");
                 if (stripped.startsWith("/") && /\.(png|jpg|jpeg|webp|gif|bmp)$/i.test(stripped)) {
@@ -172,30 +218,37 @@ Item {
                 }
             }
 
+            // Registrar objeto C++ temporalmente para invocar acciones o descarte mientras viva
+            service._activeNotifs[notifId] = notif;
+
+            // Objeto 100% JavaScript seguro para los modelos de lista QML
             var notifItem = {
                 "id": notifId,
-                "ref": notif,
                 "appName": appName,
                 "appIcon": rawIcon,
                 "summary": summary,
                 "body": body,
                 "image": attachedImage,
-                "actions": actions,
+                "actions": safeActions,
                 "time": Qt.formatDateTime(new Date(), "hh:mm"),
                 "timeout": timeout
             };
 
-            // Detect external screenshots
+            // Detectar capturas externas
             if (attachedImage !== "" && (appName.toLowerCase().includes("captura") || summary.toLowerCase().includes("captura"))) {
                 ScreenshotService.showToast(attachedImage);
             }
 
-            // Insert into history
+            // Insertar en historial de notificaciones
             var listCopy = service.notificationList.slice();
             listCopy.unshift(notifItem);
+            // Limitar el historial a un máximo razonable (ej. 50 notificaciones)
+            if (listCopy.length > 50) {
+                listCopy = listCopy.slice(0, 50);
+            }
             service.notificationList = listCopy;
 
-            // Show incoming notification in Dynamic Island
+            // Mostrar en Dynamic Island (Píldora Central) si DND no está activo
             if (!service.dndEnabled) {
                 service.incomingNotification = notifItem;
                 notifSound.running = true;
@@ -203,7 +256,12 @@ Item {
                 incomingNotifTimer.restart();
             }
 
+            // Al cerrarse en el servidor D-Bus, limpiar referencia activa de forma segura
             notif.closed.connect(function() {
+                var copyMap = Object.assign({}, service._activeNotifs);
+                delete copyMap[notifId];
+                service._activeNotifs = copyMap;
+
                 if (service.incomingNotification && service.incomingNotification.id === notifId) {
                     service.incomingNotification = null;
                 }
