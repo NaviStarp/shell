@@ -141,7 +141,7 @@ sudo dnf install -y \
 ### 1. Clonar o copiar los archivos de configuración
 Asegúrate de que esta carpeta se encuentre en `~/.config/quickshell`:
 ```bash
-git clone <tu-repositorio> ~/.config/quickshell
+git clone https://github.com/NaviStarp/shell.git ~/.config/quickshell
 ```
 
 ### 2. Configurar la foto de perfil del Lockscreen (Opcional)
