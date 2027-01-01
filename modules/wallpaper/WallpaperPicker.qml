@@ -16,7 +16,15 @@ Item {
 
     function applyWallpaper(rawPath) {
         var cleanPath = rawPath.toString().replace(/^file:\/\//, "");
-        setWallpaperProc.command = ["awww", "img", cleanPath, "--transition-type", "fade", "--transition-duration", "1"];
+        setWallpaperProc.running = false;
+        setWallpaperProc.command = [
+            "awww", "img", cleanPath,
+            "--transition-type", "grow",
+            "--transition-pos", "top",
+            "--transition-duration", "0.8",
+            "--transition-fps", "200",
+            "--transition-bezier", ".22,1,.36,1"
+        ];
         setWallpaperProc.running = true;
         pickerRoot.closeRequested();
         if (typeof barWindow !== "undefined") {
