@@ -81,6 +81,39 @@ ShellRoot {
         function getAnim(): string {
             return AnimationService.currentStyle;
         }
+
+        function setTheme(theme: string): string {
+            ThemeService.setTheme(theme);
+            return ThemeService.currentTheme;
+        }
+
+        function cycleTheme(): string {
+            return ThemeService.cycleTheme();
+        }
+
+        function getTheme(): string {
+            return ThemeService.currentTheme;
+        }
+    }
+
+    // ==========================================
+    // IPC HANDLER: Theme Preset Control
+    // ==========================================
+    IpcHandler {
+        target: "theme"
+
+        function set(theme: string): string {
+            ThemeService.setTheme(theme);
+            return ThemeService.currentTheme;
+        }
+
+        function cycle(): string {
+            return ThemeService.cycleTheme();
+        }
+
+        function get(): string {
+            return ThemeService.currentTheme;
+        }
     }
 
     // ==========================================

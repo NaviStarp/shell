@@ -56,11 +56,11 @@ Rectangle {
         // INFORMACIÓN EXTENDIDA (Barras Grandes: Completa / Flotante)
         // ==========================================
         // Clúster Integrado de Telemetría (Cápsula de Estado Inteligente)
-        StatusCluster {
-            barWindow: rightPill.barWindow
-            visible: BarStyleService.isLargeBar
-            Layout.alignment: Qt.AlignVCenter
-        }
+        // StatusCluster {
+        //     barWindow: rightPill.barWindow
+        //     visible: BarStyleService.isLargeBar
+        //     Layout.alignment: Qt.AlignVCenter
+        // }
 
         // Bandeja del sistema (System Tray) con soporte DBusMenu y activación
         SystemTrayWidget {
@@ -113,7 +113,7 @@ Rectangle {
 
         // Notification Center
         BarIconButton {
-            icon: NotificationService.dndEnabled ? "󰂛" : (NotificationService.notificationList.length > 0 ? "󱅫" : "󰂚")
+            icon: NotificationService.dndEnabled ? "󰂛" : "󰂚"
             width: 26
             height: 24
             radius: height / 2
@@ -135,7 +135,7 @@ Rectangle {
             }
         }
 
-        // Selector de estilo de barra (Click Izquierdo: Estilo de Barra | Click Derecho: Estilo de Animación)
+        // Selector de estilo de barra (Izq: Estilo | Der: Animación | Centro: Tema)
         BarIconButton {
             icon: BarStyleService.styleIcon
             width: 26
@@ -146,6 +146,7 @@ Rectangle {
             activeColor: Colors.primary
             onClicked: BarStyleService.cycleStyle()
             onRightClicked: AnimationService.cycleStyle()
+            onMiddleClicked: ThemeService.cycleTheme()
         }
 
         // Power Menu

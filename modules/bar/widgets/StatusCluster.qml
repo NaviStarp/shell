@@ -32,9 +32,9 @@ Rectangle {
 
     // Estilo minimalista, limpio y moderno sin cajas circulares ni puntos parpadeantes
     color: root.ipCopiedFeedback
-        ? Qt.rgba(16/255, 185/255, 129/255, 0.16)
+        ? Colors.primaryGlowHover
         : (root.isControlActive
-            ? Qt.rgba(16/255, 185/255, 129/255, 0.12)
+            ? Colors.primaryGlow
             : (mouseArea.containsMouse ? Colors.surfaceElevated : Colors.surface))
 
     border.color: root.ipCopiedFeedback

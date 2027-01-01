@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import "../../theme"
@@ -43,7 +44,7 @@ Rectangle {
     color: BarStyleService.isBarUnified ? "transparent" : Colors.surface
     border.color: BarStyleService.isBarUnified
         ? "transparent"
-        : ((barWindow && barWindow.activeModule === "launcher") ? Colors.borderEmeraldGlow : Colors.border)
+        : ((barWindow && (barWindow.activeModule === "launcher" || barWindow.activeModule === "control")) ? Colors.borderEmeraldGlow : Colors.border)
     border.width: BarStyleService.isBarUnified ? 0 : 1
     clip: true
     z: 2
@@ -56,16 +57,21 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 4
 
-        // Launcher Button (NixOS Logo)
+        // Launcher Button (NixOS Logo) — Izq: Launcher | Der: Panel de Control
         BarIconButton {
             icon: ""
             width: 26
             height: 24
             radius: height / 2
             Layout.alignment: Qt.AlignVCenter
-            isActive: barWindow && barWindow.activeModule === "launcher"
+            isActive: barWindow && (barWindow.activeModule === "launcher" || barWindow.activeModule === "control")
             activeColor: Colors.primary
+
+            // Clic izquierdo
             onClicked: if (barWindow) barWindow.toggleModule("launcher")
+
+            // Clic derecho
+            // onRightClicked: if (barWindow) barWindow.toggleModule("control")
         }
 
         // Divider
@@ -76,12 +82,12 @@ Rectangle {
             Layout.alignment: Qt.AlignVCenter
         }
 
-        // Workspace track container with sliding liquid capsule indicator
+        // Workspace track container with sliding bottom bar indicator
         Item {
             id: wsTrack
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: wsRow.implicitWidth
-            implicitHeight: 22
+            implicitHeight: 24
 
             readonly property var activeItem: {
                 var actName = leftPill.activeWs;
@@ -95,29 +101,46 @@ Rectangle {
             }
 
             // ----------------------------------------------------
-            // ACTIVE SLIDING INDICATOR (Apple Segmented Style)
+            // ACTIVE HORIZONTAL BAR INDICATOR
             // ----------------------------------------------------
-            Rectangle {
+            Item {
                 id: activeSlider
-                z: 1
-                height: 22
-                radius: height / 2
-                color: Colors.primaryGlow
-                border.color: Colors.primary
-                border.width: 1
+                z: 3
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: -3
+                height: 10
+
+                readonly property real glowPadX: 6
+                readonly property real barWidth: wsTrack.activeItem
+                    ? Math.max(14, wsTrack.activeItem.width - 8)
+                    : 14
+                readonly property real targetWidth: barWidth + glowPadX * 2
 
                 visible: opacity > 0.01
                 opacity: wsTrack.activeItem !== null ? 1.0 : 0.0
-                scale: (wsTrack.activeItem && wsTrack.activeItem.isPressed) ? 0.90 : 1.0
+                scale: (wsTrack.activeItem && wsTrack.activeItem.isPressed) ? 0.88 : 1.0
 
-                x: wsTrack.activeItem ? wsTrack.activeItem.x : 0
-                width: wsTrack.activeItem ? wsTrack.activeItem.width : 24
+                x: wsTrack.activeItem
+                    ? (wsTrack.activeItem.x + (wsTrack.activeItem.width - targetWidth) / 2)
+                    : 0
+                width: targetWidth
+
+                layer.enabled: !Colors.isLight
+                layer.smooth: true
+                layer.effect: MultiEffect {
+                    shadowEnabled: true
+                    shadowColor: Colors.primary
+                    shadowBlur: 0.6
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                    shadowOpacity: 0.75
+                }
 
                 Behavior on x {
                     NumberAnimation {
-                        duration: 250
+                        duration: 240
                         easing.type: Easing.OutBack
-                        easing.overshoot: 1.18
+                        easing.overshoot: 1.15
                     }
                 }
 
@@ -141,14 +164,11 @@ Rectangle {
                     }
                 }
 
-                // Micro LED dot traveling with the capsule
                 Rectangle {
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 2.5
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 2.5
-                    height: 2.5
-                    radius: 1.25
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - activeSlider.glowPadX * 2)
+                    height: 2
+                    radius: 1
                     color: Colors.primary
                 }
             }
@@ -182,51 +202,66 @@ Rectangle {
                         readonly property bool isHovered: wsMouse.containsMouse
 
                         width: Math.max(24, numText.implicitWidth + 12)
-                        height: 22
+                        height: 24
                         z: 2
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: height / 2
+                            anchors.bottomMargin: 2
+                            radius: Colors.radiusSm
                             color: wsBtn.isHovered && !wsBtn.isCurrent ? Colors.hover : "transparent"
-                            border.color: wsBtn.isHovered && !wsBtn.isCurrent ? Colors.borderHover : "transparent"
-                            border.width: 1
-                            scale: wsBtn.isPressed ? 0.88 : (wsBtn.isHovered ? 1.06 : 1.0)
+                            scale: wsBtn.isPressed ? 0.90 : 1.0
 
                             Behavior on scale {
                                 NumberAnimation {
-                                    duration: wsBtn.isPressed ? 70 : 160
+                                    duration: wsBtn.isPressed ? 70 : 140
                                     easing.type: Easing.OutBack
                                     easing.overshoot: 1.15
                                 }
                             }
                             Behavior on color { ColorAnimation { duration: 120 } }
-                            Behavior on border.color { ColorAnimation { duration: 120 } }
                         }
 
-                        Text {
-                            id: numText
-                            anchors.centerIn: parent
-                            anchors.verticalCenterOffset: wsBtn.isCurrent ? -1 : 0
-                            text: {
-                                var num = parseInt(wsBtn.wsName);
-                                if (!isNaN(num)) return num.toString();
-                                return wsBtn.wsName;
-                            }
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            color: wsBtn.isCurrent ? Colors.primary : (wsBtn.isHovered ? Colors.text : Colors.textDim)
-                            font.family: Colors.fontSans
-                            font.pixelSize: 11
-                            font.bold: wsBtn.isCurrent
-                            scale: wsBtn.isCurrent ? 1.08 : 1.0
+                        Item {
+                            id: numContainer
+                            anchors.fill: parent
 
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: 220
-                                    easing.type: Easing.OutBack
-                                    easing.overshoot: 1.2
+                            layer.enabled: wsBtn.isCurrent
+                            layer.smooth: true
+                            layer.effect: MultiEffect {
+                                shadowEnabled: true
+                                shadowColor: Colors.primary
+                                shadowBlur: Colors.isLight ? 0.35 : 0.65
+                                shadowHorizontalOffset: 0
+                                shadowVerticalOffset: 0
+                                shadowOpacity: Colors.isLight ? 0.35 : 0.90
+                                shadowScale: 1.0
+                            }
+
+                            Text {
+                                id: numText
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -1.5
+                                text: {
+                                    var num = parseInt(wsBtn.wsName);
+                                    if (!isNaN(num)) return num.toString();
+                                    return wsBtn.wsName;
+                                }
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                color: wsBtn.isCurrent ? Colors.primary : (wsBtn.isHovered ? Colors.text : Colors.textDim)
+                                font.family: Colors.fontSans
+                                font.pixelSize: 11
+                                font.bold: wsBtn.isCurrent
+                                scale: wsBtn.isCurrent ? 1.08 : 1.0
+
+                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: 220
+                                        easing.type: Easing.OutBack
+                                        easing.overshoot: 1.2
+                                    }
                                 }
                             }
                         }

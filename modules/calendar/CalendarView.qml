@@ -30,7 +30,10 @@ Item {
                 spacing: 1
 
                 Text {
-                    text: Qt.formatDateTime(new Date(calRoot.currentYear, calRoot.currentMonth, 1), "MMMM yyyy").toUpperCase()
+                    text: {
+                        var raw = Qt.formatDateTime(new Date(calRoot.currentYear, calRoot.currentMonth, 1), "MMMM yyyy");
+                        return Colors.isAurora ? (raw.charAt(0).toUpperCase() + raw.slice(1)) : raw.toUpperCase();
+                    }
                     color: Colors.text
                     font.family: Colors.fontSans
                     font.pixelSize: 13
@@ -38,11 +41,11 @@ Item {
                 }
 
                 Text {
-                    text: "VISTA MENSUAL"
+                    text: Colors.isAurora ? "Vista mensual" : "VISTA MENSUAL"
                     color: Colors.textDim
-                    font.family: Colors.fontMono
-                    font.pixelSize: 8
-                    font.letterSpacing: 1.0
+                    font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
+                    font.pixelSize: Colors.isAurora ? 9 : 8
+                    font.letterSpacing: Colors.isAurora ? 0.0 : 1.0
                 }
             }
 
@@ -58,9 +61,9 @@ Item {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "HOY"
+                    text: Colors.isAurora ? "Hoy" : "HOY"
                     color: todayMouse.containsMouse ? Colors.primary : Colors.textMuted
-                    font.family: Colors.fontMono
+                    font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
                     font.pixelSize: 9
                     font.bold: true
                 }
@@ -248,19 +251,19 @@ Item {
                         font.bold: isToday
 
                         color: {
-                            if (isToday) return "#010302"; // Negro carbón sobre verde esmeralda
-                            if (inOtherMonth) return "#2d3732"; // Muted para otros meses
-                            return dayMouse.containsMouse ? "#ffffff" : Colors.text;
+                            if (isToday) return Colors.onPrimary;
+                            if (inOtherMonth) return Colors.textOtherMonth;
+                            return Colors.text;
                         }
                     }
 
-                    // Micro-indicador LED de punto bajo el día de hoy (si no fuera sólido, o como marca)
+                    // Micro-indicador LED de punto bajo el día de hoy
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: 3
                         height: 3
-                        radius: 0
-                        color: "#010302"
+                        radius: Colors.isAurora ? 1.5 : 0
+                        color: Colors.onPrimary
                         visible: isToday
                     }
                 }

@@ -38,12 +38,12 @@ Item {
             }
 
             Text {
-                text: "CONTROL DE ENERGÍA"
+                text: Colors.isAurora ? "Energía" : "CONTROL DE ENERGÍA"
                 color: Colors.textMuted
                 font.family: Colors.fontSans
-                font.pixelSize: 10
+                font.pixelSize: Colors.isAurora ? 11 : 10
                 font.bold: true
-                font.letterSpacing: 1.2
+                font.letterSpacing: Colors.isAurora ? 0.0 : 1.2
             }
         }
 
@@ -62,7 +62,7 @@ Item {
                 width: 106
                 height: 86
                 radius: Colors.radiusMd
-                color: mouse.containsMouse ? Qt.rgba(card.accent.r, card.accent.g, card.accent.b, 0.10) : Colors.surfacePill
+                color: mouse.containsMouse ? Qt.rgba(card.accent.r, card.accent.g, card.accent.b, 0.10) : (Colors.isAurora ? Colors.surfaceCard : Colors.surfacePill)
                 border.color: mouse.containsMouse ? card.accent : Colors.border
                 border.width: 1
                 clip: true
@@ -86,7 +86,7 @@ Item {
                     anchors.right: parent.right
                     anchors.margins: 1
                     height: 1
-                    color: Qt.rgba(1, 1, 1, 0.06)
+                    color: Colors.specularLine
                     radius: Colors.radiusMd
                 }
 
@@ -107,6 +107,7 @@ Item {
 
                     Text {
                         Layout.alignment: Qt.AlignHCenter
+                        visible: !Colors.isAurora
                         text: card.indexTag
                         font.family: Colors.fontMono
                         font.pixelSize: 8
@@ -125,12 +126,16 @@ Item {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: card.label
-                        font.family: Colors.fontMono
-                        font.pixelSize: 9
+                        font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
+                        font.pixelSize: Colors.isAurora ? 10 : 9
                         font.bold: true
-                        font.letterSpacing: 0.8
+                        font.letterSpacing: Colors.isAurora ? 0.0 : 0.8
                         color: mouse.containsMouse ? Colors.text : Colors.textMuted
                     }
+                }
+
+                AuroraSweepOverlay {
+                    id: cardSweep
                 }
 
                 MouseArea {
@@ -138,6 +143,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
+                    onEntered: cardSweep.trigger(mouseX, mouseY)
                     onClicked: card.triggered()
                 }
             }
@@ -145,7 +151,7 @@ Item {
             ActionCard {
                 indexTag: "01"
                 icon: "󰐥"
-                label: "APAGAR"
+                label: Colors.isAurora ? "Apagar" : "APAGAR"
                 accent: Colors.error
                 onTriggered: sysCmd.run("systemctl poweroff")
             }
@@ -153,7 +159,7 @@ Item {
             ActionCard {
                 indexTag: "02"
                 icon: "󰜉"
-                label: "REINICIAR"
+                label: Colors.isAurora ? "Reiniciar" : "REINICIAR"
                 accent: Colors.warning
                 onTriggered: sysCmd.run("systemctl reboot")
             }
@@ -161,7 +167,7 @@ Item {
             ActionCard {
                 indexTag: "03"
                 icon: "󰤄"
-                label: "SUSPENDER"
+                label: Colors.isAurora ? "Suspender" : "SUSPENDER"
                 accent: Colors.primary
                 onTriggered: sysCmd.run("systemctl suspend")
             }
@@ -169,7 +175,7 @@ Item {
             ActionCard {
                 indexTag: "04"
                 icon: "󰌾"
-                label: "BLOQUEAR"
+                label: Colors.isAurora ? "Bloquear" : "BLOQUEAR"
                 accent: Colors.secondary
                 onTriggered: sysCmd.run("~/.config/quickshell/lockscreen/lock.sh")
             }
@@ -177,7 +183,7 @@ Item {
             ActionCard {
                 indexTag: "05"
                 icon: "󰗽"
-                label: "SALIR"
+                label: Colors.isAurora ? "Salir" : "SALIR"
                 accent: Colors.textMuted
                 onTriggered: sysCmd.run("swaymsg exit")
             }

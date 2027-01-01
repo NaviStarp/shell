@@ -10,9 +10,19 @@ Item {
     property real dotOpacity: 0.03
     property color dotColor: Qt.rgba(1, 1, 1, 1)
 
+    Connections {
+        target: Colors
+        function onShowDotMatrixChanged() {
+            if (Colors.showDotMatrix) {
+                canvas.requestPaint();
+            }
+        }
+    }
+
     Canvas {
         id: canvas
         anchors.fill: parent
+        visible: Colors.showDotMatrix
         renderTarget: Canvas.FramebufferObject
 
         onWidthChanged: requestPaint()
@@ -21,6 +31,7 @@ Item {
         onPaint: {
             var ctx = getContext("2d");
             ctx.clearRect(0, 0, width, height);
+            if (!Colors.showDotMatrix) return;
 
             var s = root.spacing;
             var cx = width / 2;

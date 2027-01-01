@@ -27,6 +27,16 @@ Item {
         service.dndEnabled = !service.dndEnabled;
     }
 
+    function pauseIncomingTimer() {
+        incomingNotifTimer.stop();
+    }
+
+    function resumeIncomingTimer() {
+        if (service.incomingNotification !== null) {
+            incomingNotifTimer.restart();
+        }
+    }
+
     function dismissNotificationById(notifId) {
         if (service.incomingNotification && service.incomingNotification.id === notifId) {
             service.incomingNotification = null;

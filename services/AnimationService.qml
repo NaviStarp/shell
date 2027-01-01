@@ -1,7 +1,5 @@
 pragma Singleton
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import "."
 
 Item {
@@ -15,7 +13,16 @@ Item {
     // 2. "curtain" -> Despliegue en cortina (ancho rápido, altura desplegándose hacia abajo)
     // 3. "snappy"  -> Rápida y precisa (150ms, respuesta instantánea, minimalista)
     // 4. "bounce"  -> Rebote elástico (spring/bounce)
-    property string currentStyle: "fluid"
+    function validStyle(s) {
+        if (s === "fluid" || s === "curtain" || s === "snappy" || s === "bounce") {
+            return s;
+        }
+        return "fluid";
+    }
+
+    readonly property string currentStyle: validStyle(ConfigService.animationStyle)
+
+    onCurrentStyleChanged: styleChanged(currentStyle)
 
     readonly property bool isFluid:   currentStyle === "fluid"
     readonly property bool isCurtain: currentStyle === "curtain"
@@ -146,17 +153,43 @@ Item {
         return currentStyle === "snappy" ? 60 : 80;
     }
 
+    readonly property int notifEnterDuration: {
+        switch (currentStyle) {
+            case "snappy":  return 140;
+            case "curtain": return 240;
+            case "bounce":  return 260;
+            case "fluid":
+            default:        return 220;
+        }
+    }
+
+    readonly property int notifExitDuration: {
+        switch (currentStyle) {
+            case "snappy":  return 100;
+            case "curtain": return 150;
+            case "bounce":  return 160;
+            case "fluid":
+            default:        return 150;
+        }
+    }
+
+    readonly property int notifSlideDistance: {
+        switch (currentStyle) {
+            case "snappy":  return 8;
+            case "curtain": return 18;
+            case "bounce":  return 14;
+            case "fluid":
+            default:        return 12;
+        }
+    }
+
     // ==========================================
     // ACTIONS & PERSISTENCE
     // ==========================================
     function setStyle(newStyle) {
         var s = (newStyle || "").trim().toLowerCase();
         if (s === "fluid" || s === "curtain" || s === "snappy" || s === "bounce") {
-            if (service.currentStyle !== s) {
-                service.currentStyle = s;
-                saveProc.save(s);
-                service.styleChanged(s);
-            }
+            ConfigService.setAnimationStyle(s);
         }
     }
 
@@ -171,29 +204,5 @@ Item {
         }
         service.setStyle(next);
         return service.currentStyle;
-    }
-
-    Process {
-        id: saveProc
-        function save(val) {
-            command = ["sh", "-c", "echo '" + val + "' > \"$HOME/.config/quickshell/animation_style.txt\""];
-            running = true;
-        }
-    }
-
-    Process {
-        id: loadProc
-        command: ["sh", "-c", "cat \"$HOME/.config/quickshell/animation_style.txt\" 2>/dev/null || echo 'fluid'"]
-        running: true
-
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: line => {
-                var s = line.trim();
-                if (s === "fluid" || s === "curtain" || s === "snappy" || s === "bounce") {
-                    service.currentStyle = s;
-                }
-            }
-        }
     }
 }

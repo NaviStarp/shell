@@ -21,7 +21,7 @@ Rectangle {
         anchors.right: parent.right
         anchors.margins: 1
         height: 1
-        color: Qt.rgba(1, 1, 1, 0.06)
+        color: Colors.specularLine
         radius: Colors.radiusLg
     }
 

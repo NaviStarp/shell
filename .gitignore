@@ -1,0 +1,20 @@
+# Logs y archivos temporales
+nohup.out
+*.log
+*.qslog
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Caché QML / Qt
+.qmlcache/
+*.qmlc
+*.jsc
+
+# Archivos de estado local (preferencias)
+config.json
+animation_style.txt
+bar_style.txt

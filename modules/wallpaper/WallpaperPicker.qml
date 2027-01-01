@@ -42,10 +42,10 @@ Item {
             }
 
             Text {
-                text: "FONDOS DE PANTALLA"
+                text: Colors.isAurora ? "Fondos de pantalla" : "FONDOS DE PANTALLA"
                 color: Colors.text
                 font.family: Colors.fontSans
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
             }
 
@@ -55,19 +55,19 @@ Item {
                 height: 18
                 width: wpCount.implicitWidth + 12
                 radius: Colors.radiusSm
-                color: Colors.surfacePill
-                border.color: Colors.border
+                color: "transparent"
+                border.color: "transparent"
                 border.width: 1
 
                 Text {
                     id: wpCount
                     anchors.centerIn: parent
-                    text: wallpaperModel.count + " IMÁGENES"
+                    text: wallpaperModel.count + (Colors.isAurora ? " imágenes" : " IMÁGENES")
                     color: Colors.primary
-                    font.family: Colors.fontMono
-                    font.pixelSize: 8
+                    font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
+                    font.pixelSize: 9
                     font.weight: Font.DemiBold
-                    font.letterSpacing: 0.5
+                    font.letterSpacing: Colors.isAurora ? 0.0 : 0.5
                 }
             }
         }
@@ -118,7 +118,7 @@ Item {
                         anchors.right: parent.right
                         anchors.margins: 1
                         height: 1
-                        color: Qt.rgba(1, 1, 1, 0.08)
+                        color: Colors.specularLine
                         radius: Colors.radiusMd
                     }
 
@@ -143,7 +143,7 @@ Item {
                         anchors.left: parent.left
                         anchors.right: parent.right
                         height: 20
-                        color: Qt.rgba(1/255, 3/255, 2/255, 0.85)
+                        color: Colors.scrim
                         border.color: Colors.border
                         border.width: 1
 
@@ -171,11 +171,16 @@ Item {
                         Behavior on width { NumberAnimation { duration: 150 } }
                     }
 
+                    AuroraSweepOverlay {
+                        id: wpSweep
+                    }
+
                     MouseArea {
                         id: itemMouseArea
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
+                        onEntered: wpSweep.trigger(mouseX, mouseY)
                         onClicked: pickerRoot.applyWallpaper(filePath)
                     }
                 }

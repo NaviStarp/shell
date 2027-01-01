@@ -1,8 +1,7 @@
 pragma Singleton
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import "."
+import "../theme"
 
 Item {
     id: service
@@ -15,7 +14,16 @@ Item {
     // 2. "single_pill"  -> Una sola cápsula / píldora unificada compacta centrada
     // 3. "full_bar"     -> Panel horizontal continuo de borde a borde (estilo clásico)
     // 4. "floating_bar" -> Barra continua flotante con márgenes y bordes redondeados
-    property string currentStyle: "three_pills"
+    function validStyle(s) {
+        if (s === "three_pills" || s === "single_pill" || s === "full_bar" || s === "floating_bar") {
+            return s;
+        }
+        return "three_pills";
+    }
+
+    readonly property string currentStyle: validStyle(ConfigService.barStyle)
+
+    onCurrentStyleChanged: styleChanged(currentStyle)
 
     readonly property bool isThreePills:  currentStyle === "three_pills"
     readonly property bool isSinglePill:  currentStyle === "single_pill"
@@ -23,6 +31,55 @@ Item {
     readonly property bool isFloatingBar: currentStyle === "floating_bar"
     readonly property bool isBarUnified:  currentStyle !== "three_pills"
     readonly property bool isLargeBar:    currentStyle === "full_bar" || currentStyle === "floating_bar"
+    readonly property bool isPillStyle:   isThreePills || isSinglePill
+
+    readonly property int barBottomY: {
+        switch (currentStyle) {
+            case "full_bar":     return 38;
+            case "floating_bar": return 44;
+            case "single_pill":  return 42;
+            case "three_pills":
+            default:             return 40;
+        }
+    }
+
+    readonly property int panelRadius: {
+        if (Colors.isAurora) {
+            return currentStyle === "full_bar" ? 8 : 10;
+        }
+        switch (currentStyle) {
+            case "full_bar":     return 8;
+            case "floating_bar": return 12;
+            case "single_pill":  return 14;
+            case "three_pills":
+            default:             return 12;
+        }
+    }
+
+    readonly property int popupRadius: {
+        if (Colors.isAurora) {
+            return currentStyle === "full_bar" ? 8 : 10;
+        }
+        switch (currentStyle) {
+            case "full_bar":     return 6;
+            case "floating_bar": return 12;
+            case "single_pill":  return 16;
+            case "three_pills":
+            default:             return 18;
+        }
+    }
+
+    readonly property int horizontalMargin: 12
+
+    readonly property int panelGap: {
+        switch (currentStyle) {
+            case "full_bar":     return 6;
+            case "floating_bar": return 8;
+            case "single_pill":  return 6;
+            case "three_pills":
+            default:             return 8;
+        }
+    }
 
     readonly property string styleName: {
         switch (currentStyle) {
@@ -56,11 +113,7 @@ Item {
     function setStyle(newStyle) {
         var s = (newStyle || "").trim().toLowerCase();
         if (s === "three_pills" || s === "single_pill" || s === "full_bar" || s === "floating_bar") {
-            if (service.currentStyle !== s) {
-                service.currentStyle = s;
-                saveProc.save(s);
-                service.styleChanged(s);
-            }
+            ConfigService.setBarStyle(s);
         }
     }
 
@@ -75,30 +128,5 @@ Item {
         }
         service.setStyle(next);
         return service.currentStyle;
-    }
-
-    // Persistencia: Guardar y cargar configuración
-    Process {
-        id: saveProc
-        function save(val) {
-            command = ["sh", "-c", "echo '" + val + "' > \"$HOME/.config/quickshell/bar_style.txt\""];
-            running = true;
-        }
-    }
-
-    Process {
-        id: loadProc
-        command: ["sh", "-c", "cat \"$HOME/.config/quickshell/bar_style.txt\" 2>/dev/null || echo 'three_pills'"]
-        running: true
-
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: line => {
-                var s = line.trim();
-                if (s === "three_pills" || s === "single_pill" || s === "full_bar" || s === "floating_bar") {
-                    service.currentStyle = s;
-                }
-            }
-        }
     }
 }

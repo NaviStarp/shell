@@ -12,14 +12,17 @@ PanelWindow {
     required property var modelData
     screen: modelData
 
+    readonly property bool shouldShow: ScreenshotService.toastVisible && ScreenshotService.toastPath !== ""
+    readonly property int edgeMargin: BarStyleService.isFullBar ? 14 : (BarStyleService.isFloatingBar ? 16 : 20)
+
     anchors {
         bottom: true
         right: true
     }
 
     margins {
-        bottom: 24
-        right: 24
+        bottom: toastWin.edgeMargin
+        right: toastWin.edgeMargin
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
@@ -29,22 +32,46 @@ PanelWindow {
     implicitHeight: 200
     color: "transparent"
 
-    visible: ScreenshotService.toastVisible && ScreenshotService.toastPath !== ""
+    visible: shouldShow || toastCard.opacity > 0.01
 
     mask: Region {
-        item: toastWin.visible ? toastCard : null
+        item: toastWin.shouldShow ? toastCard : null
     }
 
     Rectangle {
         id: toastCard
         anchors.fill: parent
         color: Colors.surface
-        border.color: cardMouse.containsMouse ? Colors.primary : Colors.borderEmerald
+        border.color: cardMouse.containsMouse ? Colors.primary : Colors.borderPanel
         border.width: 1
-        radius: Colors.radiusLg
+        radius: BarStyleService.panelRadius
         clip: true
 
+        property real slideOffset: toastWin.shouldShow ? 0 : AnimationService.notifSlideDistance
+
+        opacity: toastWin.shouldShow ? 1.0 : 0.0
         scale: cardMouse.pressed ? 0.97 : (cardMouse.containsMouse ? 1.02 : 1.0)
+
+        transform: Translate {
+            y: toastCard.slideOffset
+        }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: toastWin.shouldShow ? AnimationService.notifEnterDuration : AnimationService.notifExitDuration
+                easing.type: toastWin.shouldShow ? Easing.OutCubic : Easing.InQuad
+            }
+        }
+        Behavior on slideOffset {
+            NumberAnimation {
+                duration: toastWin.shouldShow ? AnimationService.notifEnterDuration : AnimationService.notifExitDuration
+                easing.type: toastWin.shouldShow ? AnimationService.expandEasing : AnimationService.collapseEasing
+                easing.overshoot: toastWin.shouldShow ? AnimationService.overshoot : 1.0
+            }
+        }
+        Behavior on radius {
+            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+        }
         Behavior on scale {
             NumberAnimation {
                 duration: cardMouse.pressed ? 60 : 150
@@ -55,17 +82,20 @@ PanelWindow {
 
         Behavior on border.color { ColorAnimation { duration: 140 } }
 
-        // Marcas CAD decorativas
+        // Marcas CAD decorativas (solo en tema Obsidian)
         CadCornerMarks {
             markSize: 4
             markColor: Colors.primary
             opacity: 0.35
+            visible: !Colors.isAurora
         }
 
         DotMatrixBackground {
             spacing: 24
             dotOpacity: 0.02
         }
+
+        AuroraMistBackground {}
 
         // Clic en la tarjeta: Clic izquierdo -> Editar en Satty | Rueda del ratón (clic o scroll) -> Cerrar toast
         MouseArea {
@@ -101,7 +131,7 @@ PanelWindow {
                 Layout.rightMargin: 8
                 Layout.topMargin: 8
                 radius: Colors.radiusSm
-                color: "#010302"
+                color: Colors.mediaBg
                 border.color: cardMouse.containsMouse ? Colors.borderEmerald : Colors.border
                 border.width: 1
                 clip: true
@@ -220,7 +250,7 @@ PanelWindow {
             height: 1.5
             color: Colors.primary
             opacity: 0.6
-            width: parent.width * (progressAnim.running ? (1.0 - progressAnim.progress) : 0.0)
+            width: toastCard.width
 
             NumberAnimation {
                 id: progressAnim
@@ -228,8 +258,9 @@ PanelWindow {
                 property: "width"
                 from: toastCard.width
                 to: 0
-                duration: 3000
-                running: ScreenshotService.toastVisible && !cardMouse.containsMouse
+                duration: 3500
+                running: toastWin.shouldShow
+                paused: cardMouse.containsMouse
             }
         }
     }

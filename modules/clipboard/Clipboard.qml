@@ -56,10 +56,10 @@ Item {
                 width: parent.width
 
                 Text {
-                    text: "PORTAPAPELES"
+                    text: Colors.isAurora ? "Portapapeles" : "PORTAPAPELES"
                     color: Colors.text
                     font.family: Colors.fontSans
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                 }
 
@@ -69,19 +69,19 @@ Item {
                     height: 18
                     width: clipCountText.implicitWidth + 12
                     radius: Colors.radiusSm
-                    color: Colors.surfacePill
-                    border.color: Colors.border
+                    color: "transparent"
+                    border.color: "transparent"
                     border.width: 1
 
                     Text {
                         id: clipCountText
                         anchors.centerIn: parent
-                        text: clipModel.count + " ELEMENTOS"
+                        text: clipModel.count + (Colors.isAurora ? " elementos" : " ELEMENTOS")
                         color: Colors.primary
-                        font.family: Colors.fontMono
-                        font.pixelSize: 8
+                        font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
+                        font.pixelSize: 9
                         font.weight: Font.DemiBold
-                        font.letterSpacing: 0.5
+                        font.letterSpacing: Colors.isAurora ? 0.0 : 0.5
                     }
                 }
             }
@@ -122,16 +122,16 @@ Item {
                         id: searchInput
                         Layout.fillWidth: true
                         color: Colors.text
-                        font.family: Colors.fontMono
+                        font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
                         font.pixelSize: 12
                         clip: true
                         selectByMouse: true
 
                         Text {
-                            text: "Buscar en historial (Escribir o Enter para copiar)..."
+                            text: Colors.isAurora ? "Buscar en historial (Enter para copiar)..." : "Buscar en historial (Escribir o Enter para copiar)..."
                             color: Colors.textDim
                             visible: !searchInput.text && !searchInput.activeFocus
-                            font.family: Colors.fontMono
+                            font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
                             font.pixelSize: 11
                             opacity: 0.6
                         }
@@ -274,7 +274,7 @@ Item {
         Rectangle {
             width: parent.width * 0.46 - 15
             height: parent.height
-            color: Colors.surfacePill
+            color: Colors.isAurora ? Colors.surfaceCard : Colors.surfacePill
             radius: Colors.radiusMd
             border.color: Colors.border
             border.width: 1
@@ -287,7 +287,7 @@ Item {
                 anchors.right: parent.right
                 anchors.margins: 1
                 height: 1
-                color: Qt.rgba(1, 1, 1, 0.06)
+                color: Colors.specularLine
                 radius: Colors.radiusMd
             }
 
@@ -302,7 +302,7 @@ Item {
                     spacing: 6
 
                     Text {
-                        text: "VISTA PREVIA"
+                        text: Colors.isAurora ? "Vista previa" : "VISTA PREVIA"
                         color: Colors.textMuted
                         font.family: Colors.fontSans
                         font.pixelSize: 10
@@ -373,9 +373,9 @@ Item {
                     // Estado vacío
                     Text {
                         anchors.centerIn: parent
-                        text: "[ SIN SELECCIÓN ]"
+                        text: Colors.isAurora ? "Sin selección" : "[ SIN SELECCIÓN ]"
                         color: Colors.textDim
-                        font.family: Colors.fontMono
+                        font.family: Colors.isAurora ? Colors.fontSans : Colors.fontMono
                         font.pixelSize: 10
                         visible: clipModel.count === 0
                     }

@@ -2,7 +2,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../../theme"
+import "../../components"
 import "../../services"
+import "../notifications"
 
 PanelWindow {
     id: barWindowInstance
@@ -31,7 +33,7 @@ PanelWindow {
     }
     WlrLayershell.keyboardFocus: activeModule !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-    implicitHeight: 520
+    implicitHeight: barWindowInstance.activeModule !== "" ? (screen ? screen.height : 1080) : 520
     color: "transparent"
 
     property string activeModule: ""
@@ -47,7 +49,13 @@ PanelWindow {
     Shortcut {
         sequence: "Escape"
         enabled: barWindowInstance.activeModule !== ""
-        onActivated: barWindowInstance.activeModule = ""
+        onActivated: {
+            if (barWindowInstance.activeModule === "launcher") {
+                centerPill.handleLauncherEscape();
+            } else {
+                barWindowInstance.activeModule = "";
+            }
+        }
     }
 
     // Input mask: solo los elementos visibles capturan clics; el resto es transparente a Wayland
@@ -64,6 +72,14 @@ PanelWindow {
 
         Region {
             item: (barWindowInstance.isBarUnified && centerPill.isExpanded) ? centerPill : null
+        }
+
+        Region {
+            item: notificationPopup.isInteractive ? notificationPopup : null
+        }
+
+        Region {
+            item: notificationDrawer.visible ? notificationDrawer : null
         }
 
         Region {
@@ -133,7 +149,7 @@ PanelWindow {
         }
 
         color: Colors.surface
-        border.color: barWindowInstance.currentStyle === "full_bar" ? "transparent" : Colors.borderEmerald
+        border.color: barWindowInstance.currentStyle === "full_bar" ? "transparent" : Colors.borderPanel
         border.width: barWindowInstance.currentStyle === "full_bar" ? 0 : 1
 
         Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -209,13 +225,9 @@ PanelWindow {
         targetX: Math.round((barWindowInstance.width - centerPill.width) / 2)
         targetY: {
             if (centerPill.isExpanded) {
-                switch (barWindowInstance.currentStyle) {
-                    case "single_pill":  return 48;
-                    case "full_bar":     return 44;
-                    case "floating_bar": return 50;
-                    case "three_pills":
-                    default:             return 8;
-                }
+                return BarStyleService.isThreePills
+                    ? 8
+                    : (BarStyleService.barBottomY + BarStyleService.panelGap);
             } else {
                 switch (barWindowInstance.currentStyle) {
                     case "single_pill":  return barContainer.y + 1;
@@ -225,6 +237,69 @@ PanelWindow {
                     default:             return 8;
                 }
             }
+        }
+    }
+
+    // Popup adaptativo de notificaciones entrantes para single_pill / floating_bar / full_bar
+    NotificationPopup {
+        id: notificationPopup
+        active: NotificationService.incomingNotification !== null
+            && !BarStyleService.isThreePills
+            && !centerPill.isRecording
+            && barWindowInstance.activeModule !== "notifications"
+    }
+
+    // Panel lateral de notificaciones para barras anchas (full_bar / floating_bar)
+    Rectangle {
+        id: notificationDrawer
+
+        readonly property bool isOpen: barWindowInstance.activeModule === "notifications" && BarStyleService.isLargeBar
+        readonly property real baseY: BarStyleService.barBottomY + BarStyleService.panelGap
+
+        width: 500
+        height: BarStyleService.isFullBar ? 460 : 456
+        x: barWindowInstance.width - width - BarStyleService.horizontalMargin
+        y: baseY + (isOpen ? 0 : -AnimationService.notifSlideDistance)
+
+        radius: BarStyleService.panelRadius
+        color: Colors.surface
+        border.color: Colors.borderPanel
+        border.width: 1
+        clip: true
+        z: 10
+
+        visible: opacity > 0.01
+        opacity: isOpen ? 1.0 : 0.0
+
+        Behavior on y {
+            NumberAnimation {
+                duration: notificationDrawer.isOpen ? AnimationService.expandDuration : AnimationService.collapseDuration
+                easing.type: notificationDrawer.isOpen ? AnimationService.expandEasing : AnimationService.collapseEasing
+                easing.overshoot: notificationDrawer.isOpen ? AnimationService.overshoot : 1.0
+            }
+        }
+        Behavior on opacity {
+            NumberAnimation {
+                duration: notificationDrawer.isOpen ? AnimationService.contentFadeInDuration : AnimationService.contentFadeOutDuration
+                easing.type: notificationDrawer.isOpen ? Easing.OutCubic : Easing.InQuad
+            }
+        }
+        Behavior on radius {
+            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+        }
+
+        DotMatrixBackground {
+            spacing: 24
+            dotOpacity: 0.025
+        }
+
+        AuroraMistBackground {}
+
+        NotificationCenter {
+            anchors.fill: parent
+            anchors.margins: 12
+            enabled: notificationDrawer.isOpen
+            onCloseRequested: barWindowInstance.activeModule = ""
         }
     }
 
